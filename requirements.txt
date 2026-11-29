@@ -1,0 +1,5 @@
+opencv-python>=4.13
+numpy>=2.3
+pandas>=2.3
+scipy>=1.16
+scikit-image>=0.26

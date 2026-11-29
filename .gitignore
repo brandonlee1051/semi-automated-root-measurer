@@ -1,0 +1,24 @@
+# Input scans and everything generated from them
+step_1_input/*
+!step_1_input/.gitkeep
+step_1_output_full/
+step_1_output_half/
+results/
+
+# Images anywhere
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.bmp
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[pP][nN][gG]
+*.[tT][iI][fF]
+*.[tT][iI][fF][fF]
+*.[bB][mM][pP]
+
+.DS_Store
+__pycache__/
+.venv/
