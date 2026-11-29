@@ -6,7 +6,7 @@ between the two points and records the length.
 
 ## Requirements
 
-- Python 3.10 or newer
+- Python 3.11 or newer
 - A desktop session (the script opens a window you click in)
 
 ```bash
