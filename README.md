@@ -30,7 +30,7 @@ The script assumes:
 
 - bright plates on a dark background
 - two roughly square plates per scan, one above the other, with a white tape border
-- one row of 8 seedlings per plate
+- one row of seedlings per plate, normally 8 (more can be added by hand)
 - a scan resolution of **314 pixels per cm**
 
 If your resolution differs, change `ORIGINAL_PPCM` (pixels per cm) and
@@ -55,13 +55,17 @@ The argument can be a path, or the name of a file in `step_1_input/`.
 
 ### Measuring a plate
 
-A window opens for each plate and walks through roots 1 to 8, left to right. The
-current lane is outlined in white and its detected start is circled.
+A window opens for each plate and walks through the roots left to right. The
+current root's detected start is circled. The help box is in the bottom left.
 
 1. Click the tip of the current root. The traced path and its length appear.
 2. Check that the path follows the root. Click again to move the tip.
 3. Press `Enter` to confirm and move to the next root.
-4. After root 8, press `Enter` again to save the plate.
+4. After the last root, press `Enter` again to save the plate.
+
+If a plate has more than 8 seedlings, press `a` when you reach the extra one
+(or after root 8 if it is the rightmost). Then click its top and its tip. The
+roots after it are renumbered, so numbering stays left to right.
 
 If no start was detected for a lane, your first click sets the start (top of the
 root) and your second sets the tip.
@@ -69,10 +73,11 @@ root) and your second sets the tip.
 | Key | Action |
 | --- | --- |
 | click | Set or move the tip of the current root |
-| `Enter` | Confirm the root; after root 8, save the plate |
+| `Enter` | Confirm the root; after the last root, save the plate |
 | `u` | Clear the tip; press again to go back to the previous root |
 | `n` | No root in this lane |
 | `s` | Set the start yourself, then click the top of the root |
+| `a` | Add a root before the current one (`u` removes it again) |
 | `Esc` | Skip this plate without saving it |
 | `q` | Quit; plates already saved are kept |
 
@@ -116,7 +121,7 @@ them from `step_1_output_half/` to split that scan again.
 | Column | Meaning |
 | --- | --- |
 | `source_image` | Scan name plus `-A` (top plate) or `-B` (bottom plate) |
-| `lane_id` | 1 to 8, left to right |
+| `lane_id` | 1 to 8 (higher if roots were added), left to right |
 | `start_x`, `start_y` | Root start, in plate image pixels |
 | `tip_x`, `tip_y` | Root tip, in plate image pixels |
 | `status` | `OK`, `Too small` (under 5 mm) or `No measurable root` |

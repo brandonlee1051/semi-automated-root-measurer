@@ -3,7 +3,7 @@
 step_1-2.py — semi-automated root length measurement.
 
   1. Lane detection finds where each of the 8 roots STARTS.
-  2. A window opens for each plate. For root 1 → 8 you click the root's
+  2. A window opens for each plate. For each root, left to right, you click the root's
      END (tip). The root is traced from its start to your click and the
      length is shown. ENTER confirms and moves to the next root.
   3. Results are saved to results/root_lengths.csv after every plate,
@@ -11,10 +11,11 @@ step_1-2.py — semi-automated root length measurement.
 
 Keys in the window:
   click   set the tip of the current root (click again to move it)
-  ENTER   confirm this root → next root  (after root 8: save the plate)
+  ENTER   confirm this root → next root  (after the last root: save the plate)
   u       undo — clears the tip; press again to go back and redo the previous root
   n       no root in this lane
   s       set the start yourself (then click the top of the root)
+  a       add a root before the current one, for a plate with more than 8
   ESC     skip this plate (not saved)
   q       quit (plates already confirmed stay saved)
 
@@ -554,15 +555,15 @@ class QuitRequested(Exception):
 
 
 class TipClicker:
-    """One window per plate. Walks through root 1 → 8; for each, the user
+    """One window per plate. Walks through the roots left to right; for each, the user
     clicks the root's tip, sees the traced length, and presses ENTER.
 
-    Keys:  ENTER confirm   u undo   n no root   s set start   ESC skip plate   q quit
+    Keys:  ENTER confirm   u undo   n no root   s set start   a add root
+           ESC skip plate   q quit
     """
 
     def __init__(self, plate_img, starts, edges, cost, skel, title):
         self.plate_img = plate_img
-        self.edges = edges
         self.cost = cost
         self.skel = skel
         self.title = title
@@ -571,12 +572,17 @@ class TipClicker:
         self.scale = min(DISPLAY_MAX_H / h, DISPLAY_MAX_W / w, 1.0)
         self.base = cv2.resize(plate_img, None, fx=self.scale, fy=self.scale,
                                interpolation=cv2.INTER_AREA)
-        self.roots = [{"start": starts[i], "tip": None, "path": None,
-                       "length_px": None, "status": None}
+        self.roots = [self._new_root(starts[i], (edges[i] + edges[i + 1]) / 2)
                       for i in range(N_LANES)]
         self.cur = 0
         self.setting_start = False
         self.dirty = True
+
+    @staticmethod
+    def _new_root(start=None, lane_x=None):
+        """lane_x is where the "none" label goes; None marks a root added with 'a'."""
+        return {"start": start, "tip": None, "path": None,
+                "length_px": None, "status": None, "lane_x": lane_x}
 
     # --- coordinate helpers --------------------------------------------------
     def _d(self, x, y):
@@ -584,7 +590,7 @@ class TipClicker:
 
     # --- mouse ---------------------------------------------------------------
     def mouse_callback(self, event, x, y, flags, param):
-        if event != cv2.EVENT_LBUTTONDOWN or self.cur >= N_LANES:
+        if event != cv2.EVENT_LBUTTONDOWN or self.cur >= len(self.roots):
             return
         ox = min(max(int(x / self.scale), 0), self.w - 1)
         oy = min(max(int(y / self.scale), 0), self.h - 1)
@@ -607,20 +613,9 @@ class TipClicker:
 
     def render(self):
         viz = self.base.copy()
-        dh = viz.shape[0]
-
-        for e in self.edges:
-            cv2.line(viz, (int(e * self.scale), 0), (int(e * self.scale), dh),
-                     (90, 90, 90), 1)
-
-        if self.cur < N_LANES:
-            xa, xb = self.edges[self.cur], self.edges[self.cur + 1]
-            cv2.rectangle(viz, self._d(xa, 0), (int(xb * self.scale), dh - 1),
-                          (255, 255, 255), 2)
 
         for i, root in enumerate(self.roots):
             color = LANE_COLORS[i % len(LANE_COLORS)]
-            lane_mid = int((self.edges[i] + self.edges[i + 1]) / 2 * self.scale)
             is_cur = (i == self.cur)
 
             if root["start"] is not None:
@@ -635,19 +630,22 @@ class TipClicker:
                 tx, ty = self._d(*root["tip"])
                 cv2.circle(viz, (tx, ty), 6, path_color, 2)
             elif root["status"] == "No root":
-                _put_text_with_outline(viz, f"R{i+1} none", lane_mid - 30, 60, 0.5, 1)
+                x = root["start"][0] if root["start"] else root["lane_x"]
+                if x is not None:
+                    _put_text_with_outline(viz, f"R{i+1} none", int(x * self.scale) - 30, 60, 0.5, 1)
 
         self._draw_banner(viz)
         return viz
 
     def _draw_banner(self, viz):
-        if self.cur >= N_LANES:
-            head = f"ALL {N_LANES} DONE"
-            msg = "ENTER = save plate    u = redo root 8"
+        total = len(self.roots)
+        if self.cur >= total:
+            head = f"ALL {total} DONE"
+            msg = f"ENTER = save plate    u = redo root {total}    a = add a root"
         else:
             n = self.cur + 1
             root = self.roots[self.cur]
-            head = f"ROOT {n} / {N_LANES}"
+            head = f"ROOT {n} / {total}"
             if self.setting_start or root["start"] is None:
                 msg = f"Click the TOP (start) of root {n}   (n = no root)"
             elif root["tip"] is None:
@@ -655,24 +653,34 @@ class TipClicker:
             else:
                 mm = root["length_px"] / PX_PER_MM
                 msg = f"Root {n} = {mm:.1f} mm   ENTER = confirm   u = undo   (click again to move tip)"
-        keys = "ENTER confirm | u undo | n no root | s set start | ESC skip plate | q quit"
+        keys = "ENTER confirm | u undo | n no root | s set start | a add root"
+        keys2 = "ESC skip plate | q quit"
 
-        cv2.rectangle(viz, (5, 5), (620, 105), (0, 0, 0), -1)
-        cv2.rectangle(viz, (5, 5), (620, 105), (0, 255, 255), 2)
-        cv2.putText(viz, head, (15, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 255, 255), 2, cv2.LINE_AA)
-        cv2.putText(viz, msg, (15, 65), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA)
-        cv2.putText(viz, keys, (15, 85), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (180, 180, 180), 1, cv2.LINE_AA)
-        cv2.putText(viz, self.title, (15, 100), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (180, 180, 180), 1, cv2.LINE_AA)
+        # bottom-left corner, clear of the rosettes along the top
+        top = viz.shape[0] - 125
+        cv2.rectangle(viz, (5, top), (620, top + 120), (0, 0, 0), -1)
+        cv2.rectangle(viz, (5, top), (620, top + 120), (0, 255, 255), 2)
+        for text, dy, scale, color, thick in [
+                (head, 35, 1.0, (0, 255, 255), 2),
+                (msg, 60, 0.45, (255, 255, 255), 1),
+                (keys, 80, 0.4, (180, 180, 180), 1),
+                (keys2, 96, 0.4, (180, 180, 180), 1),
+                (self.title, 112, 0.35, (180, 180, 180), 1)]:
+            cv2.putText(viz, text, (15, top + dy), cv2.FONT_HERSHEY_SIMPLEX,
+                        scale, color, thick, cv2.LINE_AA)
 
     # --- keys ----------------------------------------------------------------
     def _undo(self):
-        if self.cur < N_LANES:
+        if self.cur < len(self.roots):
             root = self.roots[self.cur]
             if self.setting_start:
                 self.setting_start = False
                 return
             if root["tip"] is not None:
                 root["tip"] = root["path"] = root["length_px"] = None
+                return
+            if root["lane_x"] is None:  # take back a root added with 'a'
+                del self.roots[self.cur]
                 return
         if self.cur > 0:
             self.cur -= 1
@@ -700,7 +708,7 @@ class TipClicker:
             self.dirty = True
 
             if key in (13, 10):  # ENTER
-                if self.cur >= N_LANES:
+                if self.cur >= len(self.roots):
                     cv2.destroyWindow(win)
                     return self.roots
                 root = self.roots[self.cur]
@@ -712,15 +720,19 @@ class TipClicker:
                 self.cur += 1
             elif key == ord('u'):
                 self._undo()
-            elif key == ord('n') and self.cur < N_LANES:
+            elif key == ord('n') and self.cur < len(self.roots):
                 root = self.roots[self.cur]
                 root["tip"] = root["path"] = root["length_px"] = None
                 root["status"] = "No root"
                 self.setting_start = False
                 print(f"    – Root {self.cur + 1}: no root")
                 self.cur += 1
-            elif key == ord('s') and self.cur < N_LANES:
+            elif key == ord('s') and self.cur < len(self.roots):
                 self.setting_start = True
+            elif key == ord('a'):
+                self.roots.insert(self.cur, self._new_root())
+                self.setting_start = False
+                print(f"    + Added a root as root {self.cur + 1} ({len(self.roots)} total)")
             elif key == 27:  # ESC
                 cv2.destroyWindow(win)
                 return None
@@ -730,7 +742,7 @@ class TipClicker:
 
 
 # ---------------------------------------------------------------------------
-# Root measurement: one plate image (8 lanes, 1 row), interactive
+# Root measurement: one plate image (1 row), interactive
 # ---------------------------------------------------------------------------
 
 def plate_label(img_path) -> str:
