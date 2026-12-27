@@ -125,7 +125,7 @@ them from `step_1_output_half/` to split that scan again.
 | `start_x`, `start_y` | Root start, in plate image pixels |
 | `tip_x`, `tip_y` | Root tip, in plate image pixels |
 | `status` | `OK`, `Too small` (under 5 mm) or `No measurable root` |
-| `measurement` | Length in mm, or the status text when not `OK` |
+| `measurement` | Length in mm; `Too small` under 5 mm; empty when there is no root |
 | `length_px`, `length_mm`, `length_cm` | Traced length |
 
 Filter on `status == "OK"` before averaging: `Too small` rows still contain a

@@ -776,7 +776,7 @@ def measure_plate_interactive(img_path) -> list[dict] | None:
         row = {"source_image": label_name, "lane_id": i + 1,
                "start_x": None, "start_y": None, "tip_x": None, "tip_y": None}
         if root["status"] != "OK":
-            row.update(status="No measurable root", measurement="No measurable root",
+            row.update(status="No measurable root", measurement=np.nan,
                        length_px=np.nan, length_mm=np.nan, length_cm=np.nan)
             rows.append(row)
             continue
